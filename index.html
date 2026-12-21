@@ -2,31 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<!-- This site is hosted on Netlify. Anyone can build and deploy a site
-     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=269715ef-837f-450a-979a-9ab6a971aa77
-     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ratio Cut Optimizer</title>
+<meta name="claude:search" content="A cut optimizer for woodworking that plans cuts of parts in a fixed ratio from limited stock to get the most complete sets. A selector switches between 1D mode for boards (lengths) and 2D mode for sheet goods (rectangles with guillotine cuts, grain and kerf). Each board or sheet is drawn to scale with offcuts and, in 2D, a numbered cut order. Also known as a cut list or panel nesting planner.">
 <style>
 /* VOICE: precise shop tool, quiet. IDEA: a cut sheet pinned by the saw.
    PICTURE: every board drawn to scale with its pieces. COLOUR/TYPE: aluminium,
    black, one orange pointer; system sans + tabular figures. LAYOUT: inputs left, result right. */
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f7f7f8,#1d1f22);--ink:light-dark(#111,#ececec);--mute:light-dark(#5d6168,#9a9fa6);--line:light-dark(#c9cbcf,#33363b);--acc:#ff4f00;--p1:light-dark(#2b2d31,#d9dadd);--p2:light-dark(#7b8089,#8d939b);--p3:light-dark(#b4b8be,#5b6067);--p4:light-dark(#4a5a6a,#a9b6c3);--waste:repeating-linear-gradient(45deg,transparent 0 4px,light-dark(#c3c5c9,#3a3d42) 4px 6px)}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f7f7f8,#1d1f22);--ink:light-dark(#111,#ececec);--mute:light-dark(#5d6168,#9a9fa6);--line:light-dark(#c9cbcf,#33363b);--acc:#ff4f00;--p1:light-dark(#2b2d31,#d9dadd);--p2:light-dark(#7b8089,#8d939b);--p3:light-dark(#b4b8be,#5b6067);--p4:light-dark(#4a5a6a,#a9b6c3);--t1:light-dark(#fff,#111);--t2:#111;--t3:light-dark(#111,#fff);--t4:light-dark(#fff,#111);--hatch:light-dark(#c3c5c9,#3a3d42);--waste:repeating-linear-gradient(45deg,transparent 0 4px,var(--hatch) 4px 6px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
 h1,h2{line-height:1.1;margin:0;font-weight:600;text-wrap:balance}
 .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<style>
-header{padding:28px max(4vw,16px) 8px;max-width:1300px;margin:auto}
+header{padding:28px max(4vw,16px) 8px;max-width:1400px;margin:auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
 header h1{font-size:clamp(28px,4vw,40px)}
-header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
-main{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;padding:16px max(4vw,16px) 40px;max-width:1300px;margin:auto;align-items:start}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+header p{margin:6px 0 0;color:var(--mute);max-width:75ch}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:3px;gap:3px}
+.seg button{border:0;background:transparent;min-width:96px;font-weight:500;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+main{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;padding:16px max(4vw,16px) 40px;max-width:1400px;margin:auto;align-items:start}
+#m2{grid-template-columns:minmax(0,580px) minmax(0,1fr)}
+main[hidden]{display:none}
+@media(max-width:1000px){main,#m2{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
 .card+.card{margin-top:16px}
 h2{font-size:18px;margin-bottom:10px}
@@ -34,22 +34,61 @@ table{width:100%;border-collapse:collapse}
 th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;padding:4px 4px}
 td{padding:3px 4px;vertical-align:middle}
 input{font:inherit;font-size:16px;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
-input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc);margin:0 auto;display:block}
+#d2-parts input:not([type=checkbox]){padding:8px 5px}
 button{font:inherit;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 button.x{width:44px;padding:0;color:var(--mute)}
 button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;width:100%;margin-top:16px;font-size:17px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-.row label{flex:1 1 120px;font-size:13px;color:var(--mute)}
+.row label{flex:1 1 110px;font-size:13px;color:var(--mute)}
 .chk{display:flex;align-items:center;gap:10px;margin-top:14px;min-height:44px;cursor:pointer}
-.chk input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.chk input{margin:0}
 .hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.big b{font-size:clamp(56px,9vw,96px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.big span{font-size:20px;color:var(--mute)}
+.ptr{height:4px;background:var(--acc);width:64px;margin:10px 0 14px;border-radius:2px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--mute);font-size:15px;margin-bottom:12px}
+.stats strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.warn{border-left:4px solid var(--acc);padding:8px 12px;background:var(--bg);margin:10px 0;font-size:15px}
+.note{border-left:4px solid var(--line);padding:8px 12px;background:var(--bg);margin:10px 0;font-size:15px}
+.grp{margin:18px 0 0}
+#m2 .grp{margin-top:22px}
+.grp h3{font-size:15px;font-weight:600;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grp h3 small{font-weight:400;color:var(--mute);font-size:14px}
+.bar{display:flex;height:38px;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--waste)}
+.pc.ex{opacity:.55}
+.pc{display:flex;align-items:center;justify-content:center;font-size:13px;overflow:hidden;white-space:nowrap;border-right:2px solid var(--card)}
+svg.sheet{display:block;width:100%;height:auto;max-height:75vh;border:1px solid var(--line);border-radius:4px;background:var(--acc)}
+svg .wbg{fill:var(--card)} svg .wln{fill:var(--hatch)}
+svg .lb{fill:#fff;font-family:system-ui,sans-serif;text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums}
+svg .ex{opacity:.6}
+svg .cut line{stroke:var(--acc);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-dasharray:4 3}
+svg .cut circle{fill:var(--acc)}
+#d2-out:not(.showcuts) svg .cut{display:none}
+details{margin-top:6px;font-size:14px}
+summary{cursor:pointer;color:var(--mute);min-height:32px;display:flex;align-items:center}
+ol.cuts{margin:4px 0 0;padding-left:2.2em;columns:2 260px;font-variant-numeric:tabular-nums}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;align-items:center}
+pre{white-space:pre-wrap;font-size:13px;background:var(--bg);padding:10px;border-radius:6px;border:1px solid var(--line);max-height:320px;overflow:auto}
 </style>
+</head>
+<body>
 <header>
-  <h1>Ratio cut optimizer</h1>
-  <p>Cut parts in a fixed ratio from a limited stock of boards and get the most complete sets. Uses an exact search; pieces are never joined.</p>
+  <div class="top">
+    <h1>Ratio cut optimizer</h1>
+    <div class="seg" role="group" aria-label="Stock type">
+      <button type="button" id="mode1" aria-pressed="true">1D boards</button>
+      <button type="button" id="mode2" aria-pressed="false">2D sheets</button>
+    </div>
+  </div>
+  <p id="desc1">Cut parts in a fixed ratio from a limited stock of boards and get the most complete sets. Uses an exact search; pieces are never joined.</p>
+  <p id="desc2" hidden>Cut rectangular parts in a fixed ratio from a limited stock of sheets and get the most complete sets. Every layout is guillotine (each cut runs edge to edge), so it can be cut on a table saw or track saw. The layout search is heuristic; the result is checked against an area bound.</p>
 </header>
-<main>
+
+<main id="m1">
 <section>
   <div class="card">
     <h2>Parts per set</h2>
@@ -74,31 +113,45 @@ button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:6
     <button id="reset" type="button" style="margin-top:8px;width:100%">Load example</button>
   </div>
 </section>
-<style>
-.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.big b{font-size:clamp(56px,9vw,96px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
-.big span{font-size:20px;color:var(--mute)}
-.ptr{height:4px;background:var(--acc);width:64px;margin:10px 0 14px;border-radius:2px}
-.stats{display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--mute);font-size:15px;margin-bottom:12px}
-.stats strong{color:var(--ink);font-variant-numeric:tabular-nums}
-.warn{border-left:4px solid var(--acc);padding:8px 12px;background:var(--bg);margin:10px 0;font-size:15px}
-.grp{margin:18px 0 0}
-.grp h3{font-size:15px;font-weight:600;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.grp h3 small{font-weight:400;color:var(--mute);font-size:14px}
-.bar{display:flex;height:38px;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--waste)}
-.pc.ex{opacity:.55}
-.pc{display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;overflow:hidden;white-space:nowrap;border-right:2px solid var(--card)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:6px}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
-pre{white-space:pre-wrap;font-size:13px;background:var(--bg);padding:10px;border-radius:6px;border:1px solid var(--line);max-height:320px;overflow:auto}
-</style>
 <section class="card" id="out" aria-live="polite">
   <p class="hint">Enter parts and stock, then press Optimize.</p>
 </section>
 </main>
+
+<main id="m2" hidden>
+<section>
+  <div class="card">
+    <h2>Parts per set</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Length</th><th>Width</th><th>Per set</th><th>On hand</th><th title="Allow rotating the part 90°">Rotate</th><th></th></tr></thead><tbody id="d2-parts"></tbody></table></div>
+    <button id="d2-addPart" type="button" style="margin-top:8px">Add part</button>
+    <p class="hint">“Per set” is the ratio. “On hand” are pieces already cut. Uncheck “Rotate” to keep the part’s length along the sheet’s length (grain).</p>
+  </div>
+  <div class="card">
+    <h2>Stock sheets</h2>
+    <table><thead><tr><th>Length</th><th>Width</th><th>Quantity</th><th></th></tr></thead><tbody id="d2-stock"></tbody></table>
+    <button id="d2-addStock" type="button" style="margin-top:8px">Add sheet size</button>
+    <p class="hint">Enter the usable size, after any edge trim. Length is the grain direction.</p>
+  </div>
+  <div class="card">
+    <div class="row">
+      <label>Kerf (blade width)<input id="d2-kerf" type="number" min="0" step="any" value="0.125"></label>
+      <label>Unit label<input id="d2-unit" type="text" value="&quot;"></label>
+      <label>Search time (s)<input id="d2-time" type="number" min="0.2" max="60" step="any" value="2"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="d2-fill"> Fill offcuts with extra pieces</label>
+    <p class="hint">Among layouts with the most sets, the search prefers the least waste, then fewer, larger offcuts. Sheets left whole are not counted as waste.</p>
+    <button class="go" id="d2-go" type="button">Optimize</button>
+    <button id="d2-reset" type="button" style="margin-top:8px;width:100%">Load example</button>
+  </div>
+</section>
+<section class="card showcuts" id="d2-out" aria-live="polite">
+  <p class="hint">Enter parts and stock, then press Optimize.</p>
+</section>
+</main>
+
 <script>
-{
+// ===== 1D APP =====
+(()=>{
 // ===== SOLVER START =====
 function solve(parts, stock, kerf, fill, nodeLimit){
   // parts: [{len, ratio, have}], stock: [{len, qty}]
@@ -172,6 +225,7 @@ function solve(parts, stock, kerf, fill, nodeLimit){
   const needOf = d=>{let s=0;for(let i=0;i<P;i++)s+=d[i]*parts[i].len;return s;};
 
   function feasible(k){
+    nodes = 0; // node budget is per probe
     const fail = new Set();
     function go(t,left,d){
       const need = needOf(d);
@@ -258,6 +312,8 @@ const $ = id=>document.getElementById(id);
 const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n=>(Math.round(n*1000)/1000).toString();
 const COLORS = ['var(--p1)','var(--p4)','var(--p2)','var(--p3)','#8a5a3c','#3c6e5a','#6a4a8a','#8a3c4a'];
+// label colour for each fill: at least 4.5:1 contrast in light and dark
+const INKS = ['var(--t1)','var(--t4)','var(--t2)','var(--t3)','#fff','#fff','#fff','#fff'];
 const EXAMPLE = {parts:[{name:'Middle',len:22,ratio:2,have:0},{name:'End',len:18,ratio:1,have:7}],stock:[{len:96,qty:9},{len:24,qty:16}],kerf:0.125,unit:'"',fill:false};
 
 function partRow(p){
@@ -311,7 +367,7 @@ function render(st, res){
     if(ex) desc += (desc?' + ':'') + 'extra ' + ex;
     text.push(`${g.n} × ${fmt(L)}${u} board: ${desc} (offcut ${fmt(off)}${u})`);
     const pcs = []; g.c.forEach((x,i)=>{for(let j=0;j<x;j++) pcs.push([i,0]);}); g.e.forEach((x,i)=>{for(let j=0;j<x;j++) pcs.push([i,1]);});
-    const bar = pcs.map(([i,x])=>`<div class="pc${x?' ex':''}" style="width:${parts[i].len/L*100}%;background:${COLORS[i%COLORS.length]}" title="${x?'Extra ':''}${esc(parts[i].name)} ${fmt(parts[i].len)}">${fmt(parts[i].len)}</div>`).join('')
+    const bar = pcs.map(([i,x])=>`<div class="pc${x?' ex':''}" style="width:${parts[i].len/L*100}%;background:${COLORS[i%COLORS.length]};color:${INKS[i%INKS.length]}" title="${x?'Extra ':''}${esc(parts[i].name)} ${fmt(parts[i].len)}">${fmt(parts[i].len)}</div>`).join('')
       + (k>0 ? `<div style="width:${Math.min(n*k, L-sum)/L*100}%;background:var(--acc)" title="kerf"></div>`:'');
     return `<div class="grp"><h3><span>${g.n} × ${fmt(L)}${esc(u)} board</span><small>${esc(desc)} · offcut ${fmt(off)}${esc(u)}</small></h3><div class="bar">${bar}</div></div>`;
   }).join('');
@@ -344,15 +400,14 @@ function render(st, res){
 let worker = null, jobId = 0;
 function compute(active, st, done){
   const id = ++jobId;
+  if(worker){ worker.terminate(); worker = null; } // a new run abandons the old search
   try{
-    if(!worker){
-      const src = solve.toString() + '\nonmessage=e=>{const a=e.data;postMessage({id:a.id,res:solve(a.parts,a.stock,a.kerf,a.fill)});};';
-      worker = new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
-    }
+    const src = solve.toString() + '\nonmessage=e=>{const a=e.data;postMessage({id:a.id,res:solve(a.parts,a.stock,a.kerf,a.fill)});};';
+    worker = new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
     worker.onmessage = e=>{ if(e.data.id===jobId) done(e.data.res); };
-    worker.onerror = ()=>{ worker = null; if(id===jobId) done(solve(active, st.stock, st.kerf, st.fill)); };
+    worker.onerror = ()=>{ worker = null; setTimeout(()=>{ if(id===jobId) done(solve(active, st.stock, st.kerf, st.fill)); },20); };
     worker.postMessage({id, parts:active, stock:st.stock, kerf:st.kerf, fill:st.fill});
-  }catch(err){ worker = null; setTimeout(()=>done(solve(active, st.stock, st.kerf, st.fill)),20); }
+  }catch(err){ worker = null; setTimeout(()=>{ if(id===jobId) done(solve(active, st.stock, st.kerf, st.fill)); },20); }
 }
 
 function run(){
@@ -378,7 +433,368 @@ $('reset').onclick = ()=>{ load(EXAMPLE); run(); };
 let saved = null; try{ saved = JSON.parse(localStorage.getItem('ratioCut2')); }catch(e){}
 load(saved && saved.parts ? saved : EXAMPLE);
 run();
+window.cut1d = {read, load, run};
+})();
+
+// ===== 2D APP =====
+(()=>{
+// ===== SOLVER START =====
+function solve2d(parts, stock, kerf, fill, budget){
+  // parts: [{l, w, ratio, have, rot}], stock: [{l, w, qty}]; x axis = length, y axis = width.
+  // 1) upper bound on sets from area (each piece plus one kerf strip on two sides fits in the sheet grown by one kerf)
+  // 2) binary search on sets with randomized guillotine packing (first success wins)
+  // 3) remaining time: try one more set, and at the best count minimise waste, then maximise sum of offcut area^2.
+  const EPS = 1e-9, P = parts.length, now = ()=>Date.now(), t0 = now();
+  budget = Math.max(100, budget || 2000);
+  const types = stock.filter(s=>s.qty>0 && s.l>0 && s.w>0).map(s=>({l:s.l, w:s.w, qty:s.qty})).sort((a,b)=>b.l*b.w-a.l*a.w);
+  const T = types.length;
+  const ori = parts.map(p=>p.rot && Math.abs(p.l-p.w)>EPS ? [[p.l,p.w],[p.w,p.l]] : [[p.l,p.w]]);
+  const area = parts.map(p=>p.l*p.w);
+  const fitsAny = parts.map((p,i)=>types.some(t=>ori[i].some(([w,h])=>w<=t.l+EPS && h<=t.w+EPS)));
+  let seed = 0x2545F491;
+  const rnd = ()=>{ seed = seed+0x6D2B79F5|0; let t = Math.imul(seed^seed>>>15, 1|seed); t = t+Math.imul(t^t>>>7, 61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  const demand = k=>parts.map(p=>Math.max(0, p.ratio*k - p.have));
+
+  const cap = types.reduce((a,t)=>a+t.qty*(t.l+kerf)*(t.w+kerf), 0);
+  const effA = parts.map(p=>(p.l+kerf)*(p.w+kerf));
+  const okK = k=>{ let s = 0; for(let i=0;i<P;i++){ const d = Math.max(0, parts[i].ratio*k-parts[i].have); if(d>0 && !fitsAny[i]) return false; s += d*effA[i]; } return s <= cap*(1+1e-12); };
+  let bound = 0;
+  { let s = 1; while(okK(bound+s) && bound < 1e6){ bound += s; s *= 2; } while(s>1){ s >>= 1; if(okK(bound+s)) bound += s; } }
+
+  function score(fit, f, w, h, A){
+    const left = (f.w*f.h - w*h)/A;
+    switch(fit){
+      case 0: return left;                                   // best area fit
+      case 1: return Math.min(f.w-w, f.h-h) + left*1e-6;     // best short side fit
+      case 2: return Math.max(f.w-w, f.h-h) + left*1e-6;     // best long side fit
+      default: return f.y*1e6 + f.x + left*1e-6;             // top-left first
+    }
+  }
+  // split node n with a cut at offset `at` ('v': across x, 'h': across y). Returns [part with origin, remainder or null].
+  function cutNode(n, dir, at){
+    const len = dir==='v' ? n.w : n.h;
+    if(len - at <= EPS) return [n, null];
+    const rest = len - at - kerf;
+    const a = dir==='v' ? {x:n.x, y:n.y, w:at, h:n.h} : {x:n.x, y:n.y, w:n.w, h:at};
+    const b = rest > EPS ? (dir==='v' ? {x:n.x+at+kerf, y:n.y, w:rest, h:n.h} : {x:n.x, y:n.y+at+kerf, w:n.w, h:rest}) : null;
+    n.cut = {dir, at}; n.kids = b ? [a,b] : [a];
+    return [a, b];
+  }
+  function place(s, f, i, w, h, split, ex){
+    s.free.splice(s.free.indexOf(f), 1);
+    const rw = Math.max(0, f.w-w-kerf), th = Math.max(0, f.h-h-kerf);
+    let hf;
+    switch(split){
+      case 0: hf = f.w*th >= rw*f.h; break;  // keep the larger leftover whole
+      case 1: hf = f.w*th < rw*f.h; break;
+      case 2: hf = rw <= th; break;
+      case 3: hf = rw > th; break;
+      case 4: hf = f.w <= f.h; break;
+      case 5: hf = f.w > f.h; break;
+      case 6: hf = true; break;              // rip first
+      default: hf = false;                   // crosscut first
+    }
+    let p, r1, r2, S;
+    if(hf){ [S, r1] = cutNode(f, 'h', h); [p, r2] = cutNode(S, 'v', w); }
+    else  { [S, r1] = cutNode(f, 'v', w); [p, r2] = cutNode(S, 'h', h); }
+    p.piece = i; p.ex = ex ? 1 : 0; p.w = w; p.h = h;
+    if(r1) s.free.push(r1);
+    if(r2) s.free.push(r2);
+    s.pcs.push(p); s.placed += w*h;
+  }
+  function newSheet(t){ const root = {x:0, y:0, w:types[t].l, h:types[t].w}; return {t, root, free:[root], pcs:[], placed:0}; }
+  function pack(s, r, cfg, ex){
+    const A = types[s.t].l*types[s.t].w;
+    for(;;){
+      let b = null, bs = Infinity;
+      for(const i of cfg.order){
+        if(r[i] <= 0) continue;
+        for(const [w,h] of ori[i]) for(const f of s.free){
+          if(w > f.w+EPS || h > f.h+EPS) continue;
+          let sc = score(cfg.fit, f, w, h, A);
+          if(cfg.noise) sc *= 1 + cfg.noise*rnd();
+          if(sc < bs){ bs = sc; b = {f, i, w, h}; }
+        }
+        if(b && !cfg.global) break;
+      }
+      if(!b) return;
+      place(s, b.f, b.i, b.w, b.h, cfg.split, ex); r[b.i]--;
+    }
+  }
+  function packAll(d, cfg){
+    const qty = types.map(t=>t.qty); let r = d.slice(); const out = [];
+    let need = 0, left = 0;
+    for(let i=0;i<P;i++) need += r[i]*area[i];
+    for(let t=0;t<T;t++) left += qty[t]*types[t].l*types[t].w;
+    while(r.some(x=>x>0)){
+      if(left < need*(1-1e-12)) return null;
+      let best = null, bsc = -1, br = null;
+      for(let t=0;t<T;t++){
+        if(!qty[t]) continue;
+        const s = newSheet(t), r2 = r.slice(); pack(s, r2, cfg, false);
+        if(!s.placed) continue;
+        let sc = s.placed/(types[t].l*types[t].w); if(cfg.noise) sc *= 1 + cfg.noise*rnd();
+        if(sc > bsc){ bsc = sc; best = s; br = r2; }
+      }
+      if(!best) return null;
+      out.push(best); qty[best.t]--; r = br; need -= best.placed; left -= types[best.t].l*types[best.t].w;
+    }
+    return out;
+  }
+  const keyFns = [i=>area[i], i=>Math.max(parts[i].l,parts[i].w), i=>Math.min(parts[i].l,parts[i].w), i=>parts[i].l+parts[i].w];
+  const idx = [...Array(P).keys()];
+  const orders = keyFns.map(f=>idx.slice().sort((a,b)=>f(b)-f(a)));
+  const DET = 256;
+  function cfgAt(n){
+    if(n < DET) return {global:n&1, order:orders[(n>>1)&3], fit:(n>>3)&3, split:(n>>5)&7, noise:0};
+    const kf = keyFns[Math.floor(rnd()*4)], ns = 0.4*rnd();
+    const order = idx.map(i=>[i, kf(i)*(1+ns*rnd())]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+    return {global:rnd()<0.5, order, fit:Math.floor(rnd()*4), split:Math.floor(rnd()*8), noise:0.25*rnd()};
+  }
+  function evaluate(sheets){
+    let used = 0, placed = 0, sq = 0;
+    for(const s of sheets){ used += types[s.t].l*types[s.t].w; placed += s.placed; for(const f of s.free) sq += (f.w*f.h)**2; }
+    return {sheets, waste:used-placed, sq, used};
+  }
+  const better = (a,b)=>{ if(!b) return true; const e = 1e-9*Math.max(1, a.used, b.used); return a.waste < b.waste-e || (Math.abs(a.waste-b.waste) <= e && a.sq > b.sq*(1+1e-12)); };
+  const exCfg = {global:1, order:orders[0], fit:0, split:0, noise:0};
+  let attempts = 0;
+  const nextN = new Map(), takeN = k=>{ const n = nextN.get(k)||0; nextN.set(k, n+1); return n; };
+  function attempt(k){
+    attempts++;
+    const d = demand(k), n = takeN(k);
+    if(d.every(x=>x===0)) return evaluate([]);
+    const sh = packAll(d, cfgAt(n)); if(!sh) return null;
+    if(fill) for(const s of sh) pack(s, parts.map(()=>Infinity), exCfg, true);
+    return evaluate(sh);
+  }
+  const end = t0 + budget, p1 = t0 + budget*0.6;
+  let lo = 0, hi = bound, best = attempt(0);
+  while(lo < hi){
+    const mid = Math.ceil((lo+hi)/2);
+    const probes = Math.ceil(Math.log2(hi-lo+1)) + 1;
+    const dl = now() + Math.max(20, (p1-now())/probes);
+    let r = null;
+    do { r = attempt(mid); } while(!r && now() < dl);
+    if(r){ lo = mid; best = r; } else hi = mid-1;
+  }
+  let flip = 0;
+  while(now() < end && !(lo >= bound && demand(lo).every(x=>x===0))){
+    if(lo < bound && (flip++ & 1)){ const r = attempt(lo+1); if(r){ lo++; best = r; } }
+    else { const r = attempt(lo); if(r && better(r, best)) best = r; }
+  }
+  function out(s){
+    const cuts = [];
+    (function walk(n){ if(!n.cut) return; cuts.push({x:n.x, y:n.y, w:n.w, h:n.h, dir:n.cut.dir, at:n.cut.at}); n.kids.forEach(walk); })(s.root);
+    return {t:s.t, pcs:s.pcs.map(p=>({i:p.piece, x:p.x, y:p.y, w:p.w, h:p.h, ex:p.ex})), free:s.free.map(f=>({x:f.x, y:f.y, w:f.w, h:f.h})), cuts};
+  }
+  return {sets:lo, bound, sheets:best.sheets.map(out), types, attempts, ms:now()-t0};
 }
+// ===== SOLVER END =====
+
+const $ = id=>document.getElementById('d2-'+id);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n=>(Math.round(n*1000)/1000).toString();
+const COLORS = ['#3d5a80','#8a5a3c','#3c6e5a','#6a4a8a','#8a3c4a','#55606e','#6f6224','#2f6f7f'];
+const EXAMPLE = {parts:[
+  {name:'Side',l:30,w:11.25,ratio:2,have:0,rot:true},
+  {name:'Top/bottom',l:34.5,w:11.25,ratio:2,have:0,rot:true},
+  {name:'Shelf',l:34.25,w:11,ratio:2,have:0,rot:true},
+  {name:'Back',l:36,w:30,ratio:1,have:0,rot:false}],
+  stock:[{l:96,w:48,qty:4},{l:48,w:48,qty:2}],kerf:0.125,unit:'"',fill:false,time:2};
+const KEY = 'ratioCut2d';
+
+function partRow(p){
+  return `<tr><td><input aria-label="Name" value="${esc(p.name)}" data-f="name" style="min-width:90px"></td>
+  <td><input aria-label="Length" type="number" min="0" step="any" value="${p.l}" data-f="l" style="min-width:64px"></td>
+  <td><input aria-label="Width" type="number" min="0" step="any" value="${p.w}" data-f="w" style="min-width:64px"></td>
+  <td><input aria-label="Per set" type="number" min="0" step="1" value="${p.ratio}" data-f="ratio" style="min-width:52px"></td>
+  <td><input aria-label="On hand" type="number" min="0" step="1" value="${p.have}" data-f="have" style="min-width:52px"></td>
+  <td><input aria-label="Rotate allowed" type="checkbox" data-f="rot"${p.rot?' checked':''}></td>
+  <td><button class="x" type="button" aria-label="Remove">✕</button></td></tr>`;
+}
+function stockRow(s){
+  return `<tr><td><input aria-label="Length" type="number" min="0" step="any" value="${s.l}" data-f="l"></td>
+  <td><input aria-label="Width" type="number" min="0" step="any" value="${s.w}" data-f="w"></td>
+  <td><input aria-label="Quantity" type="number" min="0" step="1" value="${s.qty}" data-f="qty"></td>
+  <td><button class="x" type="button" aria-label="Remove">✕</button></td></tr>`;
+}
+function load(st){
+  $('parts').innerHTML = st.parts.map(partRow).join('');
+  $('stock').innerHTML = st.stock.map(stockRow).join('');
+  $('kerf').value = st.kerf; $('unit').value = st.unit; $('fill').checked = !!st.fill; $('time').value = st.time || 2;
+}
+function read(){
+  const rows = id=>[...$(id).rows].map(r=>{const o={};r.querySelectorAll('input').forEach(i=>o[i.dataset.f]=i.type==='checkbox'?i.checked:i.value);return o;});
+  const nn = v=>Math.max(0,Math.floor(+v||0));
+  return {
+    parts: rows('parts').map(o=>({name:o.name.trim()||'Part',l:+o.l||0,w:+o.w||0,ratio:nn(o.ratio),have:nn(o.have),rot:!!o.rot})),
+    stock: rows('stock').map(o=>({l:+o.l||0,w:+o.w||0,qty:nn(o.qty)})),
+    kerf: Math.max(0,+$('kerf').value||0), unit: $('unit').value, fill: $('fill').checked,
+    time: Math.min(60,Math.max(0.2,+$('time').value||2))
+  };
+}
+function save(st){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+
+// approximate text width in em for the label fitting test
+const tw = s=>s.length*0.58;
+function sheetSvg(s, L, W, parts, k, n){
+  const fs = Math.max(L,W)/55, hs = Math.max(L,W)/90;
+  let o = `<svg class="sheet" viewBox="0 0 ${L} ${W}" role="img" aria-label="Layout of a ${fmt(L)} by ${fmt(W)} sheet">`
+    + `<defs><pattern id="h${n}" patternUnits="userSpaceOnUse" width="${hs}" height="${hs}" patternTransform="rotate(45)"><rect class="wbg" width="${hs}" height="${hs}"/><rect class="wln" width="${hs/3}" height="${hs}"/></pattern></defs>`;
+  for(const f of s.free) o += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="url(#h${n})"><title>Offcut ${fmt(f.w)} × ${fmt(f.h)}</title></rect>`;
+  for(const p of s.pcs){
+    const pt = parts[p.i], dims = `${fmt(pt.l)}×${fmt(pt.w)}`, rotd = Math.abs(p.w-pt.l)>1e-9;
+    o += `<g${p.ex?' class="ex"':''}><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${COLORS[p.i%COLORS.length]}"><title>${p.ex?'Extra ':''}${esc(pt.name)} ${dims}${rotd?' (rotated)':''}</title></rect>`;
+    const cx = p.x+p.w/2, cy = p.y+p.h/2, name = pt.name;
+    const lab = (a,b)=>{ // a: along text, b: across text
+      if(b >= 2.6*fs && a >= fs*Math.max(tw(name),tw(dims))+fs*0.4) return [name,dims];
+      if(b >= 1.4*fs && a >= fs*tw(dims)+fs*0.4) return [dims];
+      return null;
+    };
+    let lines = lab(p.w,p.h), rot = false;
+    if(!lines){ lines = lab(p.h,p.w); rot = !!lines; }
+    if(lines){
+      const tr = rot ? ` transform="rotate(-90 ${cx} ${cy})"` : '';
+      lines.forEach((t,j)=>{ o += `<text class="lb" x="${cx}" y="${cy+(j-(lines.length-1)/2)*fs*1.2}" font-size="${fs}"${tr}>${esc(t)}</text>`; });
+    }
+    o += '</g>';
+  }
+  o += '<g class="cut">';
+  s.cuts.forEach((c,j)=>{
+    let x1,y1,x2,y2;
+    if(c.dir==='v'){ x1 = x2 = c.x+c.at+k/2; y1 = c.y; y2 = c.y+c.h; }
+    else { y1 = y2 = c.y+c.at+k/2; x1 = c.x; x2 = c.x+c.w; }
+    const mx = (x1+x2)/2, my = (y1+y2)/2, r = fs*0.75;
+    o += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><circle cx="${mx}" cy="${my}" r="${r}"/><text class="lb" x="${mx}" y="${my}" font-size="${fs*0.85}">${j+1}</text>`;
+  });
+  return o + '</g></svg>';
+}
+function cutText(c, k, u){
+  const len = c.dir==='v' ? c.w : c.h, rest = len - c.at - k;
+  return `${c.dir==='v'?'Crosscut':'Rip'} ${fmt(c.w)} × ${fmt(c.h)} → ${fmt(c.at)}${u} | ${rest>1e-9?fmt(rest)+u:'kerf only'}`;
+}
+
+let last = null;
+function render(st, res){
+  last = [st,res];
+  const u = st.unit, U = esc(u), parts = st.parts, k = st.kerf;
+  const counts = parts.map(()=>0), extras = parts.map(()=>0);
+  const groups = new Map();
+  for(const s of res.sheets){
+    for(const p of s.pcs) (p.ex?extras:counts)[p.i]++;
+    const key = s.t+'|'+s.pcs.map(p=>[p.i,p.ex,fmt(p.x),fmt(p.y),fmt(p.w)].join(',')).sort().join(';');
+    const g = groups.get(key) || {s, n:0}; g.n++; groups.set(key,g);
+  }
+  const used = res.types.map(()=>0); for(const s of res.sheets) used[s.t]++;
+  let waste = 0, usedA = 0; const offs = [];
+  const text = [`${res.sets} sets`];
+  const list = [...groups.values()].sort((a,b)=>{const A=res.types[a.s.t],B=res.types[b.s.t];return B.l*B.w-A.l*A.w || b.n-a.n;});
+  const grpHtml = list.map((g,n)=>{
+    const s = g.s, tp = res.types[s.t], L = tp.l, W = tp.w;
+    const pa = s.pcs.reduce((a,p)=>a+p.w*p.h,0);
+    waste += g.n*(L*W-pa); usedA += g.n*L*W;
+    for(let j=0;j<g.n;j++) for(const f of s.free) offs.push(f);
+    const c = parts.map(()=>0), e = parts.map(()=>0); for(const p of s.pcs) (p.ex?e:c)[p.i]++;
+    let desc = c.map((x,i)=>x?`${x} × ${parts[i].name}`:'').filter(Boolean).join(' + ');
+    const ex = e.map((x,i)=>x?`${x} × ${parts[i].name}`:'').filter(Boolean).join(' + ');
+    if(ex) desc += (desc?' + ':'') + 'extra ' + ex;
+    const yl = (pa/(L*W)*100).toFixed(1);
+    const offT = s.free.slice().sort((a,b)=>b.w*b.h-a.w*a.h).map(f=>`${fmt(f.w)} × ${fmt(f.h)}`).join(', ') || 'none';
+    text.push(`${g.n} × ${fmt(L)} × ${fmt(W)}${u} sheet: ${desc} (yield ${yl}%)`);
+    s.cuts.forEach((cu,j)=>text.push(`  ${j+1}. ${cutText(cu,k,u)}`));
+    text.push(`  Offcuts: ${offT}`);
+    return `<div class="grp"><h3><span>${g.n} × ${fmt(L)} × ${fmt(W)}${U} sheet</span><small>${esc(desc)} · yield ${yl}%</small></h3>
+      ${sheetSvg(s,L,W,parts,k,n)}
+      <details><summary>Cut order (${s.cuts.length} cuts) · offcuts ${esc(offT)}</summary><ol class="cuts">${s.cuts.map(cu=>`<li>${esc(cutText(cu,k,u))}</li>`).join('')}</ol></details></div>`;
+  }).join('');
+  const unused = res.types.map((t,i)=>({t,n:t.qty-used[i]})).filter(x=>x.n>0);
+  const unusedT = unused.map(x=>`${x.n} × ${fmt(x.t.l)} × ${fmt(x.t.w)}${u}`).join(', ');
+  if(unused.length) text.push('Unused sheets: '+unusedT);
+  const anyExtra = extras.some(x=>x>0);
+  const rows = parts.map((p,i)=>{
+    const need = p.ratio*res.sets, total = counts[i]+extras[i]+p.have;
+    text.push(`${p.name} ${fmt(p.l)} × ${fmt(p.w)}: cut ${counts[i]+extras[i]}${extras[i]?` (${extras[i]} extra)`:''}, on hand ${p.have}, used ${need}, spare ${total-need}`);
+    return `<tr><td><i style="display:inline-block;width:12px;height:12px;border-radius:2px;background:${COLORS[i%COLORS.length]};margin-right:6px"></i>${esc(p.name)}</td><td class="num">${fmt(p.l)} × ${fmt(p.w)}${U}</td><td class="num">${counts[i]}</td>${anyExtra?`<td class="num">${extras[i]}</td>`:''}<td class="num">${p.have}</td><td class="num">${need}</td><td class="num">${total-need}</td></tr>`;
+  }).join('');
+  const yld = usedA ? (1-waste/usedA)*100 : 0;
+  text.push(`Waste ${fmt(waste)} ${u}² of ${fmt(usedA)} ${u}² cut (${yld.toFixed(1)}% yield)`);
+  const boundNote = res.sets >= res.bound
+    ? `<div class="note">This matches the area upper bound, so no plan gets more sets.</div>`
+    : `<div class="note">Area upper bound: ${res.bound} sets. The layout search is heuristic, so a plan with up to ${res.bound} sets may or may not exist. A longer search time can help.</div>`;
+  $('out').innerHTML = `
+    <div class="big"><b>${res.sets}</b><span>complete sets</span></div><div class="ptr"></div>
+    ${boundNote}
+    <div class="stats"><span>Sheets cut <strong>${res.sheets.length}</strong></span><span>Waste <strong>${fmt(waste)} ${U}²</strong></span><span>Yield <strong>${yld.toFixed(1)}%</strong></span>${unused.length?`<span>Left whole <strong>${esc(unusedT)}</strong></span>`:''}<span>Layouts tried <strong>${res.attempts}</strong></span></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Part</th><th class="num">Size</th><th class="num">Cut</th>${anyExtra?'<th class="num">Extra</th>':''}<th class="num">On hand</th><th class="num">Used</th><th class="num">Spare</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tools" style="justify-content:space-between"><h2 style="margin:0">Cutting plan</h2><label class="chk" style="margin:0"><input type="checkbox" id="d2-showcuts"${$('out').classList.contains('showcuts')?' checked':''}> Show cut order</label></div>
+    ${grpHtml || '<p class="hint">No cutting needed.</p>'}
+    <p class="hint">Hatched = offcut; orange = kerf${anyExtra?'; faded = extra piece':''}. Numbers give a cut order: each cut runs across the whole piece it is made on. “→ a | b” gives the two sides of the cut. Rip = along the length; crosscut = across it.</p>
+    <div class="tools"><button type="button" id="d2-copy">Copy plan as text</button><span id="d2-copied" class="hint"></span></div>
+    <pre id="d2-txt">${esc(text.join('\n'))}</pre>`;
+  $('showcuts').onchange = e=>$('out').classList.toggle('showcuts', e.target.checked);
+  $('copy').onclick = ()=>{ navigator.clipboard.writeText(text.join('\n')).then(()=>$('copied').textContent='Copied',()=>$('copied').textContent='Copy blocked; select the text below'); };
+}
+
+let worker = null, jobId = 0;
+function compute(active, st, done){
+  const id = ++jobId;
+  if(worker){ worker.terminate(); worker = null; } // a new run abandons the old search
+  const fallback = ()=>setTimeout(()=>{ if(id===jobId) done(solve2d(active, st.stock, st.kerf, st.fill, st.time*1000)); },20);
+  try{
+    const src = solve2d.toString() + '\nonmessage=e=>{const a=e.data;postMessage({id:a.id,res:solve2d(a.parts,a.stock,a.kerf,a.fill,a.ms)});};';
+    worker = new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    worker.onmessage = e=>{ if(e.data.id===jobId) done(e.data.res); };
+    worker.onerror = ()=>{ worker = null; fallback(); };
+    worker.postMessage({id, parts:active, stock:st.stock, kerf:st.kerf, fill:st.fill, ms:st.time*1000});
+  }catch(err){ worker = null; fallback(); }
+}
+
+function run(){
+  const st = read(); save(st);
+  if(!st.parts.some(p=>p.ratio>0)){ $('out').innerHTML='<div class="warn">Give at least one part a “per set” count above 0.</div>'; return; }
+  if(st.parts.some(p=>p.ratio>0 && !(p.l>0 && p.w>0))){ $('out').innerHTML='<div class="warn">Every part needs a length and width above 0.</div>'; return; }
+  $('out').innerHTML = `<p class="hint">Searching for ${fmt(st.time)} s…</p>`;
+  const active = st.parts.map((p,i)=>({...p,i})).filter(p=>p.ratio>0);
+  compute(active, st, res=>{
+    const sheets = res.sheets.map(s=>({...s, pcs:s.pcs.map(p=>({...p, i:active[p.i].i}))}));
+    render(st, {...res, sheets});
+  });
+}
+
+$('parts').addEventListener('click',e=>{ if(e.target.closest('.x')) e.target.closest('tr').remove(); });
+$('stock').addEventListener('click',e=>{ if(e.target.closest('.x')) e.target.closest('tr').remove(); });
+$('addPart').onclick = ()=>$('parts').insertAdjacentHTML('beforeend', partRow({name:'',l:'',w:'',ratio:1,have:0,rot:true}));
+$('addStock').onclick = ()=>$('stock').insertAdjacentHTML('beforeend', stockRow({l:'',w:'',qty:1}));
+$('go').onclick = run;
+$('reset').onclick = ()=>{ load(EXAMPLE); run(); };
+let saved = null; try{ saved = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
+load(saved && saved.parts ? saved : EXAMPLE);
+window.cut2d = {read, load, run};
+})();
+
+// ===== MODE SELECTOR (#2d in the URL selects 2D; default 1D) =====
+(()=>{
+  const $ = id=>document.getElementById(id);
+  let ran2 = false;
+  function show(m){
+    const two = m===2;
+    $('m1').hidden = two; $('m2').hidden = !two;
+    $('desc1').hidden = two; $('desc2').hidden = !two;
+    $('mode1').setAttribute('aria-pressed', !two); $('mode2').setAttribute('aria-pressed', two);
+    if(two && !ran2){ ran2 = true; cut2d.run(); } // 2D search runs on first view only
+  }
+  $('mode1').onclick = ()=>{ history.replaceState(null,'',location.pathname+location.search); show(1); };
+  $('mode2').onclick = ()=>{ location.hash = '2d'; };
+  addEventListener('hashchange', ()=>show(location.hash==='#2d'?2:1));
+  show(location.hash==='#2d'?2:1);
+  // keep typed inputs across a reload of the page by its host (no-op elsewhere)
+  const h = self.claude?.hot;
+  if(h){
+    h.snapshot(()=>({a:cut1d.read(), b:cut2d.read()}));
+    h.ready(d=>{ if(d && d.a){ cut1d.load(d.a); cut1d.run(); } if(d && d.b){ cut2d.load(d.b); if(ran2) cut2d.run(); } });
+  }
+})();
 </script>
 </body>
 </html>
