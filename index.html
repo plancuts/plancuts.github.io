@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=269715ef-837f-450a-979a-9ab6a971aa77
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ratio Cut Optimizer</title>
+<style>
+/* VOICE: precise shop tool, quiet. IDEA: a cut sheet pinned by the saw.
+   PICTURE: every board drawn to scale with its pieces. COLOUR/TYPE: aluminium,
+   black, one orange pointer; system sans + tabular figures. LAYOUT: inputs left, result right. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f7f7f8,#1d1f22);--ink:light-dark(#111,#ececec);--mute:light-dark(#5d6168,#9a9fa6);--line:light-dark(#c9cbcf,#33363b);--acc:#ff4f00;--p1:light-dark(#2b2d31,#d9dadd);--p2:light-dark(#7b8089,#8d939b);--p3:light-dark(#b4b8be,#5b6067);--p4:light-dark(#4a5a6a,#a9b6c3);--waste:repeating-linear-gradient(45deg,transparent 0 4px,light-dark(#c3c5c9,#3a3d42) 4px 6px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.1;margin:0;font-weight:600;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:28px max(4vw,16px) 8px;max-width:1300px;margin:auto}
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
+main{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;padding:16px max(4vw,16px) 40px;max-width:1300px;margin:auto;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.card+.card{margin-top:16px}
+h2{font-size:18px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;padding:4px 4px}
+td{padding:3px 4px;vertical-align:middle}
+input{font:inherit;font-size:16px;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+button{font:inherit;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.x{width:44px;padding:0;color:var(--mute)}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;width:100%;margin-top:16px;font-size:17px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row label{flex:1 1 120px;font-size:13px;color:var(--mute)}
+.chk{display:flex;align-items:center;gap:10px;margin-top:14px;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<header>
+  <h1>Ratio cut optimizer</h1>
+  <p>Cut parts in a fixed ratio from a limited stock of boards and get the most complete sets. Uses an exact search; pieces are never joined.</p>
+</header>
+<main>
+<section>
+  <div class="card">
+    <h2>Parts per set</h2>
+    <table><thead><tr><th>Name</th><th>Length</th><th>Per set</th><th>On hand</th><th></th></tr></thead><tbody id="parts"></tbody></table>
+    <button id="addPart" type="button" style="margin-top:8px">Add part</button>
+    <p class="hint">“Per set” is the ratio, e.g. 2 middles : 1 end. “On hand” are pieces already cut.</p>
+  </div>
+  <div class="card">
+    <h2>Stock boards</h2>
+    <table><thead><tr><th>Length</th><th>Quantity</th><th></th></tr></thead><tbody id="stock"></tbody></table>
+    <button id="addStock" type="button" style="margin-top:8px">Add stock length</button>
+  </div>
+  <div class="card">
+    <div class="row">
+      <label>Kerf (blade width)<input id="kerf" type="number" min="0" step="any" value="0.125"></label>
+      <label>Unit label<input id="unit" type="text" value="&quot;"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="fill"> Fill offcuts with extra pieces</label>
+    <p class="hint">Unchecked: among plans with the fewest waste, offcuts are kept as few and as long as possible. Boards left whole are not counted as waste.</p>
+    <p class="hint">Fit rule: sum of pieces + kerf × (pieces − 1) ≤ board length.</p>
+    <button class="go" id="go" type="button">Optimize</button>
+    <button id="reset" type="button" style="margin-top:8px;width:100%">Load example</button>
+  </div>
+</section>
+<style>
+.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.big b{font-size:clamp(56px,9vw,96px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.big span{font-size:20px;color:var(--mute)}
+.ptr{height:4px;background:var(--acc);width:64px;margin:10px 0 14px;border-radius:2px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--mute);font-size:15px;margin-bottom:12px}
+.stats strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.warn{border-left:4px solid var(--acc);padding:8px 12px;background:var(--bg);margin:10px 0;font-size:15px}
+.grp{margin:18px 0 0}
+.grp h3{font-size:15px;font-weight:600;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grp h3 small{font-weight:400;color:var(--mute);font-size:14px}
+.bar{display:flex;height:38px;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--waste)}
+.pc.ex{opacity:.55}
+.pc{display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;overflow:hidden;white-space:nowrap;border-right:2px solid var(--card)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+pre{white-space:pre-wrap;font-size:13px;background:var(--bg);padding:10px;border-radius:6px;border:1px solid var(--line);max-height:320px;overflow:auto}
+</style>
+<section class="card" id="out" aria-live="polite">
+  <p class="hint">Enter parts and stock, then press Optimize.</p>
+</section>
+</main>
+<script>
+{
+// ===== SOLVER START =====
+function solve(parts, stock, kerf, fill, nodeLimit){
+  // parts: [{len, ratio, have}], stock: [{len, qty}]
+  // 1) max sets (binary search + feasibility DFS)
+  // 2) at max sets: min waste (board length used minus pieces), then max sum of offcut^2
+  //    (fewer, longer offcuts). With fill, each used board's offcut is packed with extra pieces.
+  nodeLimit = nodeLimit || 3e6;
+  const P = parts.length, EPS = 1e-9;
+  const types = stock.filter(s=>s.qty>0 && s.len>0).map(s=>({len:s.len, qty:s.qty})).sort((a,b)=>b.len-a.len);
+  const T = types.length;
+  const fits = (sum,n,L)=> sum + kerf*Math.max(0,n-1) <= L + EPS;
+  const totalLen = types.reduce((a,s)=>a+s.len*s.qty,0);
+  const restAfter = types.map((_,t)=>{let s=0;for(let u=t+1;u<T;u++)s+=types[u].len*types[u].qty;return s;});
+  let nodes = 0, limited = false;
+
+  const patCache = new Map();
+  function patterns(t, d){
+    const pk = t+'|'+d.join(',');
+    let out = patCache.get(pk); if(out) return out;
+    const L = types[t].len, c = new Array(P).fill(0); out = [];
+    (function rec(i,sum,n){
+      if(i===P){
+        if(n===0) return;
+        for(let j=0;j<P;j++) if(c[j]<d[j] && fits(sum+parts[j].len,n+1,L)) return;
+        out.push({c:c.slice(), used:sum}); return;
+      }
+      for(let k=d[i]; k>=0; k--){
+        const s2 = sum + k*parts[i].len, n2 = n + k;
+        if(k>0 && !fits(s2,n2,L)) continue;
+        c[i]=k; rec(i+1,s2,n2);
+      }
+      c[i]=0;
+    })(0,0,0);
+    out.sort((a,b)=>b.used-a.used);
+    if(patCache.size<200000) patCache.set(pk,out);
+    return out;
+  }
+
+  // cost of cutting pattern c from a board of type t: waste w, offcut score s, extras e
+  const costCache = new Map();
+  function cost(t, c){
+    const key = t+'|'+c.join(',');
+    let r = costCache.get(key); if(r) return r;
+    const L = types[t].len;
+    let sum=0,n=0; c.forEach((x,i)=>{sum+=x*parts[i].len;n+=x;});
+    let e = new Array(P).fill(0), E = 0, m = 0;
+    if(fill){
+      // unbounded knapsack: extra pieces, each costs len+kerf of budget
+      const B = L - sum - kerf*Math.max(0,n-1) + (n===0?kerf:0);
+      const cur = new Array(P).fill(0);
+      let best = {v:0,m:0,e:cur.slice()};
+      const order = parts.map((p,i)=>i).sort((a,b)=>parts[b].len-parts[a].len);
+      (function rec(j,rem,v,cnt){
+        if(v>best.v+EPS || (Math.abs(v-best.v)<=EPS && cnt<best.m)) best={v,m:cnt,e:cur.slice()};
+        if(j===order.length) return;
+        const i = order[j], u = parts[i].len + kerf;
+        if(v + rem < best.v - EPS) return;
+        for(let k=Math.floor((rem+EPS)/u); k>=0; k--){ cur[i]=k; rec(j+1, rem-k*u, v+k*parts[i].len, cnt+k); }
+        cur[i]=0;
+      })(0, B, 0, 0);
+      e = best.e; E = best.v; m = best.m;
+    }
+    const pieces = sum + E, cnt = n + m;
+    let off = L - pieces - kerf*cnt; if(off < EPS) off = 0;
+    r = {w: L - pieces, s: off*off, e, off};
+    costCache.set(key, r);
+    return r;
+  }
+
+  function demand(k){ return parts.map(p=>Math.max(0, p.ratio*k - p.have)); }
+  const needOf = d=>{let s=0;for(let i=0;i<P;i++)s+=d[i]*parts[i].len;return s;};
+
+  function feasible(k){
+    const fail = new Set();
+    function go(t,left,d){
+      const need = needOf(d);
+      if(need===0) return [];
+      if(t>=T) return null;
+      if(left*types[t].len + restAfter[t] < need - EPS) return null;
+      const key = t+'|'+left+'|'+d.join(',');
+      if(fail.has(key)) return null;
+      if(++nodes > nodeLimit){ limited = true; return null; }
+      if(left>0) for(const p of patterns(t,d)){
+        const r = go(t,left-1,d.map((x,i)=>x-p.c[i]));
+        if(r){ r.unshift({t, c:p.c}); return r; }
+        if(limited) return null;
+      }
+      const r = go(t+1, t+1<T ? types[t+1].qty : 0, d);
+      if(r) return r;
+      fail.add(key); return null;
+    }
+    return go(0, T ? types[0].qty : 0, demand(k));
+  }
+
+  function better(a,b){ // a better than b?
+    if(!b) return true;
+    if(a.w < b.w - EPS) return true;
+    if(a.w > b.w + EPS) return false;
+    return a.s > b.s + EPS;
+  }
+  function optimize(k){
+    const memo = new Map(); let aborted = false, count = 0;
+    function go(t,left,d){
+      const need = needOf(d);
+      if(need===0) return {w:0,s:0,p:null};
+      if(t>=T) return null;
+      if(left*types[t].len + restAfter[t] < need - EPS) return null;
+      const key = t+'|'+left+'|'+d.join(',');
+      if(memo.has(key)) return memo.get(key);
+      if(++count > nodeLimit){ aborted = true; return null; }
+      let best = null;
+      if(left>0) for(const p of patterns(t,d)){
+        const d2 = d.map((x,i)=>x-p.c[i]);
+        const sub = go(t,left-1,d2); if(aborted) return null;
+        if(!sub) continue;
+        const c = cost(t,p.c);
+        const cand = {w:sub.w+c.w, s:sub.s+c.s, p:{t,c:p.c}, next:t+'|'+(left-1)+'|'+d2.join(',')};
+        if(better(cand,best)) best = cand;
+      }
+      const nk = t+1<T ? types[t+1].qty : 0;
+      const sub = go(t+1, nk, d); if(aborted) return null;
+      if(sub && better(sub,best)) best = {w:sub.w, s:sub.s, p:null, skip:(t+1)+'|'+nk+'|'+d.join(',')};
+      memo.set(key,best); return best;
+    }
+    const d0 = demand(k);
+    let cur = go(0, T ? types[0].qty : 0, d0);
+    if(aborted || !cur) return null;
+    const plan = [];
+    while(cur && (cur.p || cur.skip)){
+      if(cur.p){ plan.push(cur.p); cur = memo.get(cur.next) || null; }
+      else cur = memo.get(cur.skip) || null;
+    }
+    return plan;
+  }
+
+  let hi = Infinity;
+  const setLen = parts.reduce((a,p)=>a+p.ratio*p.len,0);
+  const haveLen = parts.reduce((a,p)=>a+p.have*p.len,0);
+  if(setLen>0) hi = Math.floor((totalLen + haveLen)/setLen + EPS);
+  const maxL = T ? types[0].len : 0;
+  for(const p of parts) if(p.ratio>0 && p.len>maxL) hi = Math.min(hi, Math.floor(p.have/p.ratio));
+  if(!isFinite(hi)) hi = 0;
+  let lo = 0, best = feasible(0) || [];
+  while(lo<hi){
+    const mid = Math.ceil((lo+hi)/2);
+    const r = feasible(mid);
+    if(r){ lo = mid; best = r; } else hi = mid-1;
+  }
+  const opt = optimize(lo);
+  const wasteProven = !!opt;
+  const plan = (opt || best).map(b=>({t:b.t, c:b.c, e:cost(b.t,b.c).e}));
+  return {sets:lo, plan, types, limited, wasteProven, nodes};
+}
+// ===== SOLVER END =====
+
+const $ = id=>document.getElementById(id);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n=>(Math.round(n*1000)/1000).toString();
+const COLORS = ['var(--p1)','var(--p4)','var(--p2)','var(--p3)','#8a5a3c','#3c6e5a','#6a4a8a','#8a3c4a'];
+const EXAMPLE = {parts:[{name:'Middle',len:22,ratio:2,have:0},{name:'End',len:18,ratio:1,have:7}],stock:[{len:96,qty:9},{len:24,qty:16}],kerf:0.125,unit:'"',fill:false};
+
+function partRow(p){
+  return `<tr><td><input aria-label="Name" value="${esc(p.name)}" data-f="name"></td>
+  <td><input aria-label="Length" type="number" min="0" step="any" value="${p.len}" data-f="len"></td>
+  <td><input aria-label="Per set" type="number" min="0" step="1" value="${p.ratio}" data-f="ratio"></td>
+  <td><input aria-label="On hand" type="number" min="0" step="1" value="${p.have}" data-f="have"></td>
+  <td><button class="x" type="button" aria-label="Remove">✕</button></td></tr>`;
+}
+function stockRow(s){
+  return `<tr><td><input aria-label="Length" type="number" min="0" step="any" value="${s.len}" data-f="len"></td>
+  <td><input aria-label="Quantity" type="number" min="0" step="1" value="${s.qty}" data-f="qty"></td>
+  <td><button class="x" type="button" aria-label="Remove">✕</button></td></tr>`;
+}
+function load(st){
+  $('parts').innerHTML = st.parts.map(partRow).join('');
+  $('stock').innerHTML = st.stock.map(stockRow).join('');
+  $('kerf').value = st.kerf; $('unit').value = st.unit; $('fill').checked = !!st.fill;
+}
+function read(){
+  const rows = (id)=>[...$(id).rows].map(r=>{const o={};r.querySelectorAll('input').forEach(i=>o[i.dataset.f]=i.value);return o;});
+  return {
+    parts: rows('parts').map(o=>({name:o.name.trim()||'Part',len:+o.len||0,ratio:Math.max(0,Math.floor(+o.ratio||0)),have:Math.max(0,Math.floor(+o.have||0))})),
+    stock: rows('stock').map(o=>({len:+o.len||0,qty:Math.max(0,Math.floor(+o.qty||0))})),
+    kerf: Math.max(0,+$('kerf').value||0), unit: $('unit').value, fill: $('fill').checked
+  };
+}
+function save(st){ try{ localStorage.setItem('ratioCut2', JSON.stringify(st)); }catch(e){} }
+
+function render(st, res){
+  const u = st.unit, parts = st.parts, k = st.kerf;
+  const counts = parts.map(()=>0), extras = parts.map(()=>0);
+  const groups = new Map();
+  for(const b of res.plan){
+    b.c.forEach((n,i)=>counts[i]+=n); b.e.forEach((n,i)=>extras[i]+=n);
+    const key = b.t+'|'+b.c.join(',')+'|'+b.e.join(',');
+    const g = groups.get(key) || {t:b.t, c:b.c, e:b.e, n:0}; g.n++; groups.set(key,g);
+  }
+  const used = res.types.map(()=>0); for(const b of res.plan) used[b.t]++;
+  let waste = 0, usedLen = 0; const offs = []; const text = [`${res.sets} sets`];
+  const list = [...groups.values()].sort((a,b)=>res.types[b.t].len-res.types[a.t].len || b.n-a.n);
+  const grpHtml = list.map(g=>{
+    const L = res.types[g.t].len;
+    const n = g.c.reduce((a,b)=>a+b,0)+g.e.reduce((a,b)=>a+b,0);
+    const sum = g.c.reduce((a,x,i)=>a+x*parts[i].len,0)+g.e.reduce((a,x,i)=>a+x*parts[i].len,0);
+    let off = L - sum - k*n; if(off<1e-9) off = 0;
+    waste += g.n*(L-sum); usedLen += g.n*L;
+    for(let j=0;j<g.n;j++) offs.push(off);
+    let desc = g.c.map((x,i)=>x?`${x} × ${parts[i].name}`:'').filter(Boolean).join(' + ');
+    const ex = g.e.map((x,i)=>x?`${x} × ${parts[i].name}`:'').filter(Boolean).join(' + ');
+    if(ex) desc += (desc?' + ':'') + 'extra ' + ex;
+    text.push(`${g.n} × ${fmt(L)}${u} board: ${desc} (offcut ${fmt(off)}${u})`);
+    const pcs = []; g.c.forEach((x,i)=>{for(let j=0;j<x;j++) pcs.push([i,0]);}); g.e.forEach((x,i)=>{for(let j=0;j<x;j++) pcs.push([i,1]);});
+    const bar = pcs.map(([i,x])=>`<div class="pc${x?' ex':''}" style="width:${parts[i].len/L*100}%;background:${COLORS[i%COLORS.length]}" title="${x?'Extra ':''}${esc(parts[i].name)} ${fmt(parts[i].len)}">${fmt(parts[i].len)}</div>`).join('')
+      + (k>0 ? `<div style="width:${Math.min(n*k, L-sum)/L*100}%;background:var(--acc)" title="kerf"></div>`:'');
+    return `<div class="grp"><h3><span>${g.n} × ${fmt(L)}${esc(u)} board</span><small>${esc(desc)} · offcut ${fmt(off)}${esc(u)}</small></h3><div class="bar">${bar}</div></div>`;
+  }).join('');
+  const unused = res.types.map((s,t)=>({len:s.len,n:s.qty-used[t]})).filter(x=>x.n>0);
+  if(unused.length) text.push('Unused boards: '+unused.map(x=>`${x.n} × ${fmt(x.len)}${u}`).join(', '));
+  const offList = offs.filter(x=>x>0).sort((a,b)=>b-a);
+  const offTxt = offList.length ? Object.entries(offList.reduce((m,x)=>{const key=fmt(x);m[key]=(m[key]||0)+1;return m;},{})).sort((a,b)=>b[0]-a[0]).map(([l,n])=>`${n} × ${l}${u}`).join(', ') : 'none';
+  text.push('Offcuts: '+offTxt);
+  const anyExtra = extras.some(x=>x>0);
+  const rows = parts.map((p,i)=>{
+    const need = p.ratio*res.sets, total = counts[i]+extras[i]+p.have;
+    text.push(`${p.name}: cut ${counts[i]+extras[i]}${extras[i]?` (${extras[i]} extra)`:''}, on hand ${p.have}, used ${need}, spare ${total-need}`);
+    return `<tr><td><i style="display:inline-block;width:12px;height:12px;border-radius:2px;background:${COLORS[i%COLORS.length]};margin-right:6px"></i>${esc(p.name)}</td><td class="num">${fmt(p.len)}${esc(u)}</td><td class="num">${counts[i]}</td>${anyExtra?`<td class="num">${extras[i]}</td>`:''}<td class="num">${p.have}</td><td class="num">${need}</td><td class="num">${total-need}</td></tr>`;
+  }).join('');
+  const yld = usedLen ? (1-waste/usedLen)*100 : 0;
+  text.push(`Waste ${fmt(waste)}${u} of ${fmt(usedLen)}${u} cut (${yld.toFixed(1)}% yield)`);
+  $('out').innerHTML = `
+    <div class="big"><b>${res.sets}</b><span>complete sets</span></div><div class="ptr"></div>
+    ${res.limited?'<div class="warn">Search limit reached while maximizing sets: a higher count may exist.</div>':''}
+    ${!res.wasteProven?'<div class="warn">Search limit reached while minimizing waste: this plan has the most sets, but less waste may be possible.</div>':''}
+    <div class="stats"><span>Boards cut <strong>${res.plan.length}</strong></span><span>Waste <strong>${fmt(waste)}${esc(u)}</strong></span><span>Yield <strong>${yld.toFixed(1)}%</strong></span>${unused.length?`<span>Left whole <strong>${unused.map(x=>`${x.n} × ${fmt(x.len)}${esc(u)}`).join(', ')}</strong></span>`:''}<span>Offcuts <strong>${esc(offTxt)}</strong></span></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Part</th><th class="num">Length</th><th class="num">Cut</th>${anyExtra?'<th class="num">Extra</th>':''}<th class="num">On hand</th><th class="num">Used</th><th class="num">Spare</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <h2 style="margin-top:22px">Cutting plan</h2>${grpHtml || '<p class="hint">No cutting needed.</p>'}
+    <p class="hint">Hatched = offcut${k>0?'; orange = kerf':''}${anyExtra?'; faded = extra piece':''}. Waste = kerf + offcuts on boards that get cut.</p>
+    <div class="tools"><button type="button" id="copy">Copy plan as text</button><span id="copied" class="hint"></span></div>
+    <pre id="txt">${esc(text.join('\n'))}</pre>`;
+  $('copy').onclick = ()=>{ navigator.clipboard.writeText(text.join('\n')).then(()=>$('copied').textContent='Copied',()=>$('copied').textContent='Copy blocked; select the text below'); };
+}
+
+let worker = null, jobId = 0;
+function compute(active, st, done){
+  const id = ++jobId;
+  try{
+    if(!worker){
+      const src = solve.toString() + '\nonmessage=e=>{const a=e.data;postMessage({id:a.id,res:solve(a.parts,a.stock,a.kerf,a.fill)});};';
+      worker = new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    }
+    worker.onmessage = e=>{ if(e.data.id===jobId) done(e.data.res); };
+    worker.onerror = ()=>{ worker = null; if(id===jobId) done(solve(active, st.stock, st.kerf, st.fill)); };
+    worker.postMessage({id, parts:active, stock:st.stock, kerf:st.kerf, fill:st.fill});
+  }catch(err){ worker = null; setTimeout(()=>done(solve(active, st.stock, st.kerf, st.fill)),20); }
+}
+
+function run(){
+  const st = read(); save(st);
+  const bad = st.parts.filter(p=>p.ratio>0 && !(p.len>0));
+  if(!st.parts.some(p=>p.ratio>0)){ $('out').innerHTML='<div class="warn">Give at least one part a “per set” count above 0.</div>'; return; }
+  if(bad.length){ $('out').innerHTML='<div class="warn">Every part needs a length above 0.</div>'; return; }
+  $('out').innerHTML = '<p class="hint">Searching… large inputs can take several seconds.</p>';
+  const active = st.parts.map((p,i)=>({...p,i})).filter(p=>p.ratio>0);
+  compute(active, st, res=>{
+    const map = v=>{const c=st.parts.map(()=>0); active.forEach((p,j)=>c[p.i]=v[j]); return c;};
+    const plan = res.plan.map(b=>({t:b.t, c:map(b.c), e:map(b.e)}));
+    render(st, {...res, plan});
+  });
+}
+
+$('parts').addEventListener('click',e=>{ if(e.target.closest('.x')) e.target.closest('tr').remove(); });
+$('stock').addEventListener('click',e=>{ if(e.target.closest('.x')) e.target.closest('tr').remove(); });
+$('addPart').onclick = ()=>$('parts').insertAdjacentHTML('beforeend', partRow({name:'',len:'',ratio:1,have:0}));
+$('addStock').onclick = ()=>$('stock').insertAdjacentHTML('beforeend', stockRow({len:'',qty:1}));
+$('go').onclick = run;
+$('reset').onclick = ()=>{ load(EXAMPLE); run(); };
+let saved = null; try{ saved = JSON.parse(localStorage.getItem('ratioCut2')); }catch(e){}
+load(saved && saved.parts ? saved : EXAMPLE);
+run();
+}
+</script>
+</body>
+</html>
