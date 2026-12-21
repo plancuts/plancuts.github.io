@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ratio Cut Optimizer</title>
+<link rel="icon" id="fav" type="image/svg+xml" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="%232b2d31"/><rect x="3" y="11" width="11" height="10" rx="1" fill="%23d9dadd"/><rect x="16" y="11" width="8" height="10" rx="1" fill="%23a9b6c3"/><rect x="14" y="8" width="2" height="16" fill="%23ff4f00"/><rect x="24" y="11" width="5" height="10" fill="%235b6067"/></svg>'>
 <meta name="claude:search" content="A cut optimizer for woodworking that plans cuts of parts in a fixed ratio from limited stock to get the most complete sets. A selector switches between 1D mode for boards (lengths) and 2D mode for sheet goods (rectangles with guillotine cuts, grain and kerf). Each board or sheet is drawn to scale with offcuts and, in 2D, a numbered cut order. Also known as a cut list or panel nesting planner.">
 <style>
 /* VOICE: precise shop tool, quiet. IDEA: a cut sheet pinned by the saw.
@@ -777,10 +778,13 @@ window.cut2d = {read, load, run};
 (()=>{
   const $ = id=>document.getElementById(id);
   let ran2 = false;
+  // favicon follows the mode: a cut board (1D) or a guillotine-cut sheet (2D)
+  const FAV = [$('fav').href, 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="%232b2d31"/><rect x="4" y="4" width="13" height="12" rx="1" fill="%23d9dadd"/><rect x="4" y="18" width="13" height="10" rx="1" fill="%23a9b6c3"/><rect x="19" y="4" width="9" height="15" rx="1" fill="%23d9dadd"/><rect x="19" y="21" width="9" height="7" fill="%235b6067"/><rect x="17" y="2" width="2" height="28" fill="%23ff4f00"/><rect x="2" y="16" width="15" height="2" fill="%23ff4f00"/></svg>'];
   function show(m){
     const two = m===2;
     $('m1').hidden = two; $('m2').hidden = !two;
     $('desc1').hidden = two; $('desc2').hidden = !two;
+    $('fav').href = FAV[two?1:0];
     $('mode1').setAttribute('aria-pressed', !two); $('mode2').setAttribute('aria-pressed', two);
     if(two && !ran2){ ran2 = true; cut2d.run(); } // 2D search runs on first view only
   }
