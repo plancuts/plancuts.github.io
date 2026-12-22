@@ -1,0 +1,23 @@
+name: Deploy to plancuts.github.io
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: deploy-pages-org
+jobs:
+  deploy:
+    if: github.repository == 'fischman/plancuts'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          install -m 600 /dev/null ~/key
+          echo "$KEY" > ~/key
+          export GIT_SSH_COMMAND="ssh -i ~/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git push --force git@github.com:plancuts/plancuts.github.io.git HEAD:refs/heads/main
